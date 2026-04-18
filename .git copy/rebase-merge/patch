@@ -1,0 +1,675 @@
+diff --git a/.gitignore b/.gitignore
+index 12bc7fa..5477800 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -11,6 +11,11 @@ out-tsc
+ # dependencies
+ node_modules
+ 
++# environment files
++**/.env
++**/.env.*
++!**/.env.example
++
+ # IDEs and editors
+ /.idea
+ .project
+@@ -32,6 +37,7 @@ node_modules
+ /connect.lock
+ /coverage
+ /libpeerconnection.log
++tmp-*.log
+ npm-debug.log
+ yarn-error.log
+ testem.log
+diff --git a/.replit b/.replit
+index 3e013a1..cf788ca 100644
+--- a/.replit
++++ b/.replit
+@@ -27,6 +27,14 @@ externalPort = 8080
+ localPort = 8081
+ externalPort = 80
+ 
++[[ports]]
++localPort = 8082
++externalPort = 3002
++
+ [[ports]]
+ localPort = 25006
+ externalPort = 3000
++
++[[ports]]
++localPort = 25007
++externalPort = 3001
+diff --git a/AgriSense_ai b/AgriSense_ai
+new file mode 160000
+index 0000000..a1b7a48
+--- /dev/null
++++ b/AgriSense_ai
+@@ -0,0 +1 @@
++Subproject commit a1b7a48b6d154d545982de819139ac002a823d79
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..c878473
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,116 @@
++# AgriSense AI - Crop Price Prediction & Smart Selling
++
++AgriSense is a full-stack project for farmers to forecast crop prices and identify the best market and day to sell.
++
++## Tech Stack
++
++- Frontend: React.js + Vite + Tailwind (`artifacts/agrisense`)
++- Backend: Node.js + Express (`artifacts/api-server`)
++- AI Service: Python + FastAPI + scikit-learn (`artifacts/ai-service`)
++
++## What This Version Improves
++
++- Keeps your required stack: React.js frontend and Node.js backend.
++- Integrates Node backend with FastAPI prediction service (via Axios).
++- Adds resilient fallback in backend if AI service is temporarily unavailable.
++- Adds cross-platform backend `dev` script support (`cross-env`).
++- Adds sample historical dataset file:
++  - `artifacts/ai-service/data/sample_prices.csv`
++- Uses crop/location filtering before model training in AI service.
++
++## Architecture
++
++1. Frontend calls Node API: `/api/recommend`
++2. Node API calls FastAPI: `/predict?crop=...&location=...`
++3. FastAPI trains Linear Regression on filtered historical data and returns predictions
++4. Node computes market-wise profit and returns best day + best market
++
++## Project Structure
++
++```text
++artifacts/
++  agrisense/      # React frontend
++  api-server/     # Node.js backend
++  ai-service/     # FastAPI ML service
++```
++
++## Prerequisites
++
++- Node.js 20+ (tested with Node 24)
++- pnpm (via Corepack recommended)
++- Python 3.10+
++
++## Setup
++
++### 1) Install Node dependencies
++
++```powershell
++corepack pnpm install --no-frozen-lockfile
++```
++
++If `corepack enable` gives `EPERM` on `C:\Program Files\nodejs\pnpx`, skip `corepack enable` and use `corepack pnpm ...` commands directly.
++
++### 1.1) Configure backend environment variables
++
++```powershell
++cd artifacts/api-server
++Copy-Item .env.example .env -Force
++```
++
++Update `artifacts/api-server/.env` and set `MARKET_API_KEY` with your real key when you integrate an external market API.
++
++### 2) Install Python dependencies
++
++```powershell
++cd artifacts/ai-service
++python -m venv .venv
++.venv\Scripts\Activate.ps1
++pip install -r requirements.txt
++cd ../..
++```
++
++## Run the App Locally
++
++### Terminal A: Start AI service
++
++```powershell
++cd artifacts/ai-service
++$env:AI_SERVICE_PORT=8001
++python main.py
++```
++
++### Terminal B: Start Node backend
++
++```powershell
++cd artifacts/api-server
++corepack pnpm run dev
++```
++
++### Terminal C: Start React frontend
++
++```powershell
++cd artifacts/agrisense
++corepack pnpm run dev
++```
++
++Open the frontend URL printed by Vite and test with:
++
++- Crop: `tomato`
++- Location: `hyderabad`
++
++## API Endpoints
++
++- Node backend
++  - `GET /api/predict?crop=tomato&location=hyderabad`
++  - `GET /api/recommend?crop=tomato&location=hyderabad`
++  - `GET /api/crops`
++  - `GET /api/markets`
++- AI service
++  - `GET /predict?crop=tomato&location=hyderabad&days=7`
++  - `GET /crops`
++  - `GET /locations`
++
++## Notes
++
++- If AI service is down, backend falls back to a local simulator so the prototype stays usable.
++- Sample dataset is automatically used from `artifacts/ai-service/data/sample_prices.csv`.
+diff --git a/package.json b/package.json
+index 4a1e04d..49697cf 100644
+--- a/package.json
++++ b/package.json
+@@ -3,10 +3,10 @@
+   "version": "0.0.0",
+   "license": "MIT",
+   "scripts": {
+-    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
+-    "build": "pnpm run typecheck && pnpm -r --if-present run build",
++    "preinstall": "node -e \"const fs=require('node:fs');const ua=process.env.npm_config_user_agent||'';if(fs.existsSync('package-lock.json'))fs.rmSync('package-lock.json');if(fs.existsSync('yarn.lock'))fs.rmSync('yarn.lock');if(!ua.startsWith('pnpm/')){console.error('Use pnpm instead');process.exit(1);}\"",
++    "build": "corepack pnpm run typecheck && corepack pnpm -r --if-present run build",
+     "typecheck:libs": "tsc --build",
+-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
++    "typecheck": "corepack pnpm run typecheck:libs && corepack pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+   },
+   "private": true,
+   "devDependencies": {
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index c730f80..11d695a 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -90,7 +90,6 @@ overrides:
+   esbuild>@esbuild/sunos-x64: '-'
+   esbuild>@esbuild/win32-arm64: '-'
+   esbuild>@esbuild/win32-ia32: '-'
+-  esbuild>@esbuild/win32-x64: '-'
+   esbuild>@esbuild/aix-ppc64: '-'
+   esbuild>@esbuild/android-arm: '-'
+   esbuild>@esbuild/android-arm64: '-'
+@@ -105,7 +104,6 @@ overrides:
+   lightningcss>lightningcss-linux-arm64-musl: '-'
+   lightningcss>lightningcss-linux-x64-musl: '-'
+   lightningcss>lightningcss-win32-arm64-msvc: '-'
+-  lightningcss>lightningcss-win32-x64-msvc: '-'
+   '@tailwindcss/oxide>@tailwindcss/oxide-android-arm64': '-'
+   '@tailwindcss/oxide>@tailwindcss/oxide-darwin-arm64': '-'
+   '@tailwindcss/oxide>@tailwindcss/oxide-darwin-x64': '-'
+@@ -114,7 +112,6 @@ overrides:
+   '@tailwindcss/oxide>@tailwindcss/oxide-linux-arm64-gnu': '-'
+   '@tailwindcss/oxide>@tailwindcss/oxide-linux-arm64-musl': '-'
+   '@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc': '-'
+-  '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
+   '@tailwindcss/oxide>@tailwindcss/oxide-linux-x64-musl': '-'
+   rollup>@rollup/rollup-android-arm-eabi: '-'
+   rollup>@rollup/rollup-android-arm64: '-'
+@@ -139,7 +136,6 @@ overrides:
+   rollup>@rollup/rollup-win32-arm64-msvc: '-'
+   rollup>@rollup/rollup-win32-ia32-msvc: '-'
+   rollup>@rollup/rollup-win32-x64-gnu: '-'
+-  rollup>@rollup/rollup-win32-x64-msvc: '-'
+   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
+   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-x64': '-'
+   '@expo/ngrok-bin>@expo/ngrok-bin-freebsd-ia32': '-'
+@@ -364,12 +360,18 @@ importers:
+       '@workspace/db':
+         specifier: workspace:*
+         version: link:../../lib/db
++      axios:
++        specifier: ^1.13.0
++        version: 1.15.0
+       cookie-parser:
+         specifier: ^1.4.7
+         version: 1.4.7
+       cors:
+         specifier: ^2
+         version: 2.8.6
++      dotenv:
++        specifier: ^16.6.1
++        version: 16.6.1
+       drizzle-orm:
+         specifier: 'catalog:'
+         version: 0.45.1(@types/pg@8.18.0)(pg@8.20.0)
+@@ -395,6 +397,9 @@ importers:
+       '@types/node':
+         specifier: 'catalog:'
+         version: 25.3.5
++      cross-env:
++        specifier: ^7.0.3
++        version: 7.0.3
+       esbuild:
+         specifier: 0.27.3
+         version: 0.27.3
+@@ -749,6 +754,12 @@ packages:
+     cpu: [x64]
+     os: [linux]
+ 
++  '@esbuild/win32-x64@0.27.3':
++    resolution: {integrity: sha512-4uJGhsxuptu3OcpVAzli+/gWusVGwZZHTlS63hh++ehExkVT8SgiEf7/uC/PclrPPkLhZqGgCTjd0VWLo6xMqA==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [win32]
++
+   '@floating-ui/core@1.7.5':
+     resolution: {integrity: sha512-1Ih4WTWyw0+lKyFMcBHGbb5U5FtuHJuujoyyr5zTaWS5EYMeT6Jb2AuDeftsCsEuchO+mM2ij5+q9crhydzLhQ==}
+ 
+@@ -1515,6 +1526,11 @@ packages:
+     os: [linux]
+     libc: [glibc]
+ 
++  '@rollup/rollup-win32-x64-msvc@4.59.0':
++    resolution: {integrity: sha512-2HRCml6OztYXyJXAvdDXPKcawukWY2GpR5/nxKp4iBgiO3wcoEGkAaqctIbZcNB6KlUQBIqt8VYkNSj2397EfA==}
++    cpu: [x64]
++    os: [win32]
++
+   '@scalar/helpers@0.2.18':
+     resolution: {integrity: sha512-w1d4tpNEVZ293oB2BAgLrS0kVPUtG3eByNmOCJA5eK9vcT4D3cmsGtWjUaaqit0BQCsBFHK51rasGvSWnApYTw==}
+     engines: {node: '>=20'}
+@@ -1587,6 +1603,12 @@ packages:
+       - '@emnapi/wasi-threads'
+       - tslib
+ 
++  '@tailwindcss/oxide-win32-x64-msvc@4.2.1':
++    resolution: {integrity: sha512-rbO34G5sMWWyrN/idLeVxAZgAKWrn5LiR3/I90Q9MkA67s6T1oB0xtTe+0heoBvHSpbU9Mk7i6uwJnpo4u21XQ==}
++    engines: {node: '>= 20'}
++    cpu: [x64]
++    os: [win32]
++
+   '@tailwindcss/oxide@4.2.1':
+     resolution: {integrity: sha512-yv9jeEFWnjKCI6/T3Oq50yQEOqmpmpfzG1hcZsAOaXFQPfzWprWrlHSdGPEF3WQTi8zu8ohC9Mh9J470nT5pUw==}
+     engines: {node: '>= 20'}
+@@ -1750,10 +1772,16 @@ packages:
+     resolution: {integrity: sha512-ik3ZgC9dY/lYVVM++OISsaYDeg1tb0VtP5uL3ouh1koGOaUMDPpbFIei4JkFimWUFPn90sbMNMXQAIVOlnYKJA==}
+     engines: {node: '>=10'}
+ 
++  asynckit@0.4.0:
++    resolution: {integrity: sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==}
++
+   atomic-sleep@1.0.0:
+     resolution: {integrity: sha512-kNOjDqAh7px0XWNI+4QbzoiR/nTkHAWNud2uvnJquD1/x5a7EQZMJT0AczqK0Qn67oY/TTQ1LbUKajZpp3I9tQ==}
+     engines: {node: '>=8.0.0'}
+ 
++  axios@1.15.0:
++    resolution: {integrity: sha512-wWyJDlAatxk30ZJer+GeCWS209sA42X+N5jU2jy6oHTp7ufw8uzUTVFBX9+wTfAlhiJXGS0Bq7X6efruWjuK9Q==}
++
+   balanced-match@1.0.2:
+     resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
+ 
+@@ -1817,6 +1845,10 @@ packages:
+   colorette@2.0.20:
+     resolution: {integrity: sha512-IfEDxwoWIjkeXL1eXcDiow4UbKjhLdq6/EuSVR9GMN7KVH3r9gQ83e73hsz1Nd1T3ijd5xv1wcWRYO+D6kCI2w==}
+ 
++  combined-stream@1.0.8:
++    resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==}
++    engines: {node: '>= 0.8'}
++
+   commander@14.0.3:
+     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
+     engines: {node: '>=20'}
+@@ -1854,6 +1886,11 @@ packages:
+     resolution: {integrity: sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==}
+     engines: {node: '>= 0.10'}
+ 
++  cross-env@7.0.3:
++    resolution: {integrity: sha512-+/HKd6EgcQCJGh2PSjZuUitQBQynKor4wrFbRg4DtAgS1aWO+gU52xpH7M9ScGgXSYmAVS9bIJ8EzuaGw0oNAw==}
++    engines: {node: '>=10.14', npm: '>=6', yarn: '>=1'}
++    hasBin: true
++
+   cross-spawn@7.0.6:
+     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+     engines: {node: '>= 8'}
+@@ -1934,6 +1971,10 @@ packages:
+   decimal.js-light@2.5.1:
+     resolution: {integrity: sha512-qIMFpTMZmny+MMIitAB6D7iVPEorVw6YQRWkvarTkT4tBeSLLiHzcwj6q0MmYSFCiVpiqPJTJEYIrpcPzVEIvg==}
+ 
++  delayed-stream@1.0.0:
++    resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==}
++    engines: {node: '>=0.4.0'}
++
+   depd@2.0.0:
+     resolution: {integrity: sha512-g7nH6P6dyDioJogAAGprGpCtVImJhpPk/roCzdb3fIh61/s/nPsfR6onyMwkCAR/OlC3yBC0lESvUoQEAssIrw==}
+     engines: {node: '>= 0.8'}
+@@ -1948,6 +1989,10 @@ packages:
+   dom-helpers@5.2.1:
+     resolution: {integrity: sha512-nRCa7CK3VTrM2NmGkIy4cbK7IZlgBE/PYMn55rrXefr5xXDP0LdtfPnblFDoVdcAfslJ7or6iqAUnx0CCGIWQA==}
+ 
++  dotenv@16.6.1:
++    resolution: {integrity: sha512-uBq4egWHTcTt33a72vpSG0z3HnPuIl6NqYcTrKEg2azoEyl2hpW0zqlxysq2pK9HlDIHyHyakeYaYnSAwd8bow==}
++    engines: {node: '>=12'}
++
+   drizzle-kit@0.31.9:
+     resolution: {integrity: sha512-GViD3IgsXn7trFyBUUHyTFBpH/FsHTxYJ66qdbVggxef4UBPHRYxQaRzYLTuekYnk9i5FIEL9pbBIwMqX/Uwrg==}
+     hasBin: true
+@@ -2104,6 +2149,10 @@ packages:
+     resolution: {integrity: sha512-FGgH2h8zKNim9ljj7dankFPcICIK9Cp5bm+c2gQSYePhpaG5+esrLODihIorn+Pe6FGJzWhXQotPv73jTaldXA==}
+     engines: {node: '>= 0.4'}
+ 
++  es-set-tostringtag@2.1.0:
++    resolution: {integrity: sha512-j6vWzfrGVfyXxge+O0x5sh6cvxAog0a/4Rdd2K36zCMV5eJ+/+tOAngRO8cODMNWbVRdVlmGZQL2YS3yR8bIUA==}
++    engines: {node: '>= 0.4'}
++
+   esbuild-plugin-pino@2.3.3:
+     resolution: {integrity: sha512-5RIsILwgqy8wIV5pVg2gb13gJlH3EKKg613Js8q25p3tFsKA8ftsgWQFdgGbIkUe77Ttjl8lctuGkchRAvXGfw==}
+     peerDependencies:
+@@ -2201,6 +2250,19 @@ packages:
+     resolution: {integrity: sha512-JGG8pvDi2C+JxidYdIwQDyS/CgcrIdh18cvgxcBge3wSHRQOrooMD3GlFBcmMJAN9M42SAZjDp5zv1dglJjwww==}
+     engines: {node: '>=20'}
+ 
++  follow-redirects@1.16.0:
++    resolution: {integrity: sha512-y5rN/uOsadFT/JfYwhxRS5R7Qce+g3zG97+JrtFZlC9klX/W5hD7iiLzScI4nZqUS7DNUdhPgw4xI8W2LuXlUw==}
++    engines: {node: '>=4.0'}
++    peerDependencies:
++      debug: '*'
++    peerDependenciesMeta:
++      debug:
++        optional: true
++
++  form-data@4.0.5:
++    resolution: {integrity: sha512-8RipRLol37bNs2bhoV67fiTEvdTrbMUYcFTiy3+wuuOnUog2QBHCZWXDRijWQfAkhBj2Uf5UnVaiWwA5vdd82w==}
++    engines: {node: '>= 6'}
++
+   forwarded@0.2.0:
+     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
+     engines: {node: '>= 0.6'}
+@@ -2281,6 +2343,10 @@ packages:
+     resolution: {integrity: sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==}
+     engines: {node: '>= 0.4'}
+ 
++  has-tostringtag@1.0.2:
++    resolution: {integrity: sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw==}
++    engines: {node: '>= 0.4'}
++
+   hasown@2.0.2:
+     resolution: {integrity: sha512-0hJU9SCPvmMzIBdZFqNPXWa6dqh7WdH0cII9y+CyS8rG3nL48Bclra9HmKhVVUHyPWNH5Y7xDwAB7bfgSjkUMQ==}
+     engines: {node: '>= 0.4'}
+@@ -2401,6 +2467,12 @@ packages:
+     os: [linux]
+     libc: [glibc]
+ 
++  lightningcss-win32-x64-msvc@1.31.1:
++    resolution: {integrity: sha512-I9aiFrbd7oYHwlnQDqr1Roz+fTz61oDDJX7n9tYF9FJymH1cIN1DtKw3iYt6b8WZgEjoNwVSncwF4wx/ZedMhw==}
++    engines: {node: '>= 12.0.0'}
++    cpu: [x64]
++    os: [win32]
++
+   lightningcss@1.31.1:
+     resolution: {integrity: sha512-l51N2r93WmGUye3WuFoN5k10zyvrVs0qfKBhyC5ogUQ6Ew6JUSswh78mbSO+IU3nTWsyOArqPCcShdQSadghBQ==}
+     engines: {node: '>= 12.0.0'}
+@@ -2460,10 +2532,18 @@ packages:
+     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
+     engines: {node: '>=8.6'}
+ 
++  mime-db@1.52.0:
++    resolution: {integrity: sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg==}
++    engines: {node: '>= 0.6'}
++
+   mime-db@1.54.0:
+     resolution: {integrity: sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ==}
+     engines: {node: '>= 0.6'}
+ 
++  mime-types@2.1.35:
++    resolution: {integrity: sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==}
++    engines: {node: '>= 0.6'}
++
+   mime-types@3.0.2:
+     resolution: {integrity: sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==}
+     engines: {node: '>=18'}
+@@ -2679,6 +2759,10 @@ packages:
+     resolution: {integrity: sha512-llQsMLSUDUPT44jdrU/O37qlnifitDP+ZwrmmZcoSKyLKvtZxpyV0n2/bD/N4tBAAZ/gJEdZU7KMraoK1+XYAg==}
+     engines: {node: '>= 0.10'}
+ 
++  proxy-from-env@2.1.0:
++    resolution: {integrity: sha512-cJ+oHTW1VAEa8cJslgmUZrc+sjRKgAKl3Zyse6+PV38hZe/V6Z14TbCuXcan9F9ghlz4QrFr2c92TNF82UkYHA==}
++    engines: {node: '>=10'}
++
+   pump@3.0.4:
+     resolution: {integrity: sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA==}
+ 
+@@ -3294,6 +3378,9 @@ snapshots:
+   '@esbuild/linux-x64@0.27.3':
+     optional: true
+ 
++  '@esbuild/win32-x64@0.27.3':
++    optional: true
++
+   '@floating-ui/core@1.7.5':
+     dependencies:
+       '@floating-ui/utils': 0.2.11
+@@ -4180,6 +4267,9 @@ snapshots:
+   '@rollup/rollup-linux-x64-gnu@4.59.0':
+     optional: true
+ 
++  '@rollup/rollup-win32-x64-msvc@4.59.0':
++    optional: true
++
+   '@scalar/helpers@0.2.18': {}
+ 
+   '@scalar/json-magic@0.11.7':
+@@ -4255,10 +4345,14 @@ snapshots:
+   '@tailwindcss/oxide-wasm32-wasi@4.2.1':
+     optional: true
+ 
++  '@tailwindcss/oxide-win32-x64-msvc@4.2.1':
++    optional: true
++
+   '@tailwindcss/oxide@4.2.1':
+     optionalDependencies:
+       '@tailwindcss/oxide-linux-x64-gnu': 4.2.1
+       '@tailwindcss/oxide-wasm32-wasi': 4.2.1
++      '@tailwindcss/oxide-win32-x64-msvc': 4.2.1
+ 
+   '@tailwindcss/typography@0.5.19(tailwindcss@4.2.1)':
+     dependencies:
+@@ -4439,8 +4533,18 @@ snapshots:
+     dependencies:
+       tslib: 2.8.1
+ 
++  asynckit@0.4.0: {}
++
+   atomic-sleep@1.0.0: {}
+ 
++  axios@1.15.0:
++    dependencies:
++      follow-redirects: 1.16.0
++      form-data: 4.0.5
++      proxy-from-env: 2.1.0
++    transitivePeerDependencies:
++      - debug
++
+   balanced-match@1.0.2: {}
+ 
+   baseline-browser-mapping@2.10.0: {}
+@@ -4517,6 +4621,10 @@ snapshots:
+ 
+   colorette@2.0.20: {}
+ 
++  combined-stream@1.0.8:
++    dependencies:
++      delayed-stream: 1.0.0
++
+   commander@14.0.3: {}
+ 
+   compare-versions@6.1.1: {}
+@@ -4543,6 +4651,10 @@ snapshots:
+       object-assign: 4.1.1
+       vary: 1.1.2
+ 
++  cross-env@7.0.3:
++    dependencies:
++      cross-spawn: 7.0.6
++
+   cross-spawn@7.0.6:
+     dependencies:
+       path-key: 3.1.1
+@@ -4605,6 +4717,8 @@ snapshots:
+ 
+   decimal.js-light@2.5.1: {}
+ 
++  delayed-stream@1.0.0: {}
++
+   depd@2.0.0: {}
+ 
+   detect-libc@2.1.2: {}
+@@ -4616,6 +4730,8 @@ snapshots:
+       '@babel/runtime': 7.28.6
+       csstype: 3.2.3
+ 
++  dotenv@16.6.1: {}
++
+   drizzle-kit@0.31.9:
+     dependencies:
+       '@drizzle-team/brocli': 0.10.2
+@@ -4683,6 +4799,13 @@ snapshots:
+     dependencies:
+       es-errors: 1.3.0
+ 
++  es-set-tostringtag@2.1.0:
++    dependencies:
++      es-errors: 1.3.0
++      get-intrinsic: 1.3.0
++      has-tostringtag: 1.0.2
++      hasown: 2.0.2
++
+   esbuild-plugin-pino@2.3.3(esbuild@0.27.3)(pino-pretty@13.1.3)(pino@9.14.0)(thread-stream@3.1.0):
+     dependencies:
+       esbuild: 0.27.3
+@@ -4701,6 +4824,7 @@ snapshots:
+   esbuild@0.27.3:
+     optionalDependencies:
+       '@esbuild/linux-x64': 0.27.3
++      '@esbuild/win32-x64': 0.27.3
+ 
+   escalade@3.2.0: {}
+ 
+@@ -4810,6 +4934,16 @@ snapshots:
+       locate-path: 8.0.0
+       unicorn-magic: 0.3.0
+ 
++  follow-redirects@1.16.0: {}
++
++  form-data@4.0.5:
++    dependencies:
++      asynckit: 0.4.0
++      combined-stream: 1.0.8
++      es-set-tostringtag: 2.1.0
++      hasown: 2.0.2
++      mime-types: 2.1.35
++
+   forwarded@0.2.0: {}
+ 
+   framer-motion@12.35.1(react-dom@19.1.0(react@19.1.0))(react@19.1.0):
+@@ -4886,6 +5020,10 @@ snapshots:
+ 
+   has-symbols@1.1.0: {}
+ 
++  has-tostringtag@1.0.2:
++    dependencies:
++      has-symbols: 1.1.0
++
+   hasown@2.0.2:
+     dependencies:
+       function-bind: 1.1.2
+@@ -4968,11 +5106,15 @@ snapshots:
+   lightningcss-linux-x64-gnu@1.31.1:
+     optional: true
+ 
++  lightningcss-win32-x64-msvc@1.31.1:
++    optional: true
++
+   lightningcss@1.31.1:
+     dependencies:
+       detect-libc: 2.1.2
+     optionalDependencies:
+       lightningcss-linux-x64-gnu: 1.31.1
++      lightningcss-win32-x64-msvc: 1.31.1
+ 
+   linkify-it@5.0.0:
+     dependencies:
+@@ -5026,8 +5168,14 @@ snapshots:
+       braces: 3.0.3
+       picomatch: 2.3.1
+ 
++  mime-db@1.52.0: {}
++
+   mime-db@1.54.0: {}
+ 
++  mime-types@2.1.35:
++    dependencies:
++      mime-db: 1.52.0
++
+   mime-types@3.0.2:
+     dependencies:
+       mime-db: 1.54.0
+@@ -5266,6 +5414,8 @@ snapshots:
+       forwarded: 0.2.0
+       ipaddr.js: 1.9.1
+ 
++  proxy-from-env@2.1.0: {}
++
+   pump@3.0.4:
+     dependencies:
+       end-of-stream: 1.4.5
+@@ -5406,6 +5556,7 @@ snapshots:
+       '@types/estree': 1.0.8
+     optionalDependencies:
+       '@rollup/rollup-linux-x64-gnu': 4.59.0
++      '@rollup/rollup-win32-x64-msvc': 4.59.0
+       fsevents: 2.3.3
+ 
+   router@2.2.0:
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index 593c430..7ca810d 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -94,7 +94,6 @@ overrides:
+   "esbuild>@esbuild/sunos-x64": "-"
+   "esbuild>@esbuild/win32-arm64": "-"
+   "esbuild>@esbuild/win32-ia32": "-"
+-  "esbuild>@esbuild/win32-x64": "-"
+   "esbuild>@esbuild/aix-ppc64": '-'
+   "esbuild>@esbuild/android-arm": '-'
+   "esbuild>@esbuild/android-arm64": '-'
+@@ -109,7 +108,6 @@ overrides:
+   "lightningcss>lightningcss-linux-arm64-musl": "-"
+   "lightningcss>lightningcss-linux-x64-musl": "-"
+   "lightningcss>lightningcss-win32-arm64-msvc": "-"
+-  "lightningcss>lightningcss-win32-x64-msvc": "-"
+   "@tailwindcss/oxide>@tailwindcss/oxide-android-arm64": "-"
+   "@tailwindcss/oxide>@tailwindcss/oxide-darwin-arm64": "-"
+   "@tailwindcss/oxide>@tailwindcss/oxide-darwin-x64": "-"
+@@ -118,7 +116,6 @@ overrides:
+   "@tailwindcss/oxide>@tailwindcss/oxide-linux-arm64-gnu": "-"
+   "@tailwindcss/oxide>@tailwindcss/oxide-linux-arm64-musl": "-"
+   "@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc": "-"
+-  "@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc": "-"
+   "@tailwindcss/oxide>@tailwindcss/oxide-linux-x64-musl": "-"
+   "rollup>@rollup/rollup-android-arm-eabi": "-"
+   "rollup>@rollup/rollup-android-arm64": "-"
+@@ -143,7 +140,6 @@ overrides:
+   "rollup>@rollup/rollup-win32-arm64-msvc": "-"
+   "rollup>@rollup/rollup-win32-ia32-msvc": "-"
+   "rollup>@rollup/rollup-win32-x64-gnu": "-"
+-  "rollup>@rollup/rollup-win32-x64-msvc": "-"
+   "@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64": "-"
+   "@expo/ngrok-bin>@expo/ngrok-bin-darwin-x64": "-"
+   "@expo/ngrok-bin>@expo/ngrok-bin-freebsd-ia32": "-"
+@@ -156,4 +152,4 @@ overrides:
+   "@expo/ngrok-bin>@expo/ngrok-bin-win32-x64": "-"
+   # drizzle-kit uses esbuild internally on an older version that's vulnerable, this overrides it
+   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
+-  esbuild: "0.27.3"
+\ No newline at end of file
++  esbuild: "0.27.3"

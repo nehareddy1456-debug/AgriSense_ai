@@ -1,0 +1,16 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "scripts": {
+    "preinstall": "node -e \"const fs=require('node:fs');const ua=process.env.npm_config_user_agent||'';if(fs.existsSync('package-lock.json'))fs.rmSync('package-lock.json');if(fs.existsSync('yarn.lock'))fs.rmSync('yarn.lock');if(!ua.startsWith('pnpm/')){console.error('Use pnpm instead');process.exit(1);}\"",
+    "build": "corepack pnpm run typecheck && corepack pnpm -r --if-present run build",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "corepack pnpm run typecheck:libs && corepack pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+  },
+  "private": true,
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "prettier": "^3.8.1"
+  }
+}

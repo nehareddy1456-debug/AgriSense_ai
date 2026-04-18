@@ -1,0 +1,271 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: AgriSense AI API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: predict
+    description: Crop price prediction operations
+  - name: recommend
+    description: Smart selling recommendations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /predict:
+    get:
+      operationId: getPrediction
+      tags: [predict]
+      summary: Get crop price predictions
+      description: Predict crop prices for the next 7 days
+      parameters:
+        - name: crop
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Crop name (e.g. tomato, onion, potato)
+        - name: location
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Location/city name
+      responses:
+        "200":
+          description: Prediction results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredictionResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /recommend:
+    get:
+      operationId: getRecommendation
+      tags: [recommend]
+      summary: Get smart selling recommendation
+      description: Calculate the best day and market to sell the crop
+      parameters:
+        - name: crop
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Crop name (e.g. tomato, onion, potato)
+        - name: location
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Location/city name
+      responses:
+        "200":
+          description: Recommendation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecommendationResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /crops:
+    get:
+      operationId: getCrops
+      tags: [predict]
+      summary: Get list of available crops
+      description: Returns a list of available crops for prediction
+      responses:
+        "200":
+          description: List of crops
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CropList"
+
+  /markets:
+    get:
+      operationId: getMarkets
+      tags: [recommend]
+      summary: Get list of available markets
+      description: Returns a list of available markets with details
+      responses:
+        "200":
+          description: List of markets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketList"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    PricePrediction:
+      type: object
+      properties:
+        day:
+          type: integer
+        date:
+          type: string
+        price:
+          type: number
+      required:
+        - day
+        - date
+        - price
+
+    PredictionResult:
+      type: object
+      properties:
+        crop:
+          type: string
+        location:
+          type: string
+        predictions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricePrediction"
+      required:
+        - crop
+        - location
+        - predictions
+
+    MarketRecommendation:
+      type: object
+      properties:
+        market_name:
+          type: string
+        distance_km:
+          type: number
+        price_multiplier:
+          type: number
+        transport_cost:
+          type: number
+        predicted_price:
+          type: number
+        expected_profit:
+          type: number
+      required:
+        - market_name
+        - distance_km
+        - price_multiplier
+        - transport_cost
+        - predicted_price
+        - expected_profit
+
+    RecommendationResult:
+      type: object
+      properties:
+        crop:
+          type: string
+        location:
+          type: string
+        best_day:
+          type: integer
+        best_date:
+          type: string
+        best_market:
+          type: string
+        expected_profit:
+          type: number
+        predicted_price:
+          type: number
+        markets:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketRecommendation"
+        predictions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricePrediction"
+        summary:
+          type: string
+      required:
+        - crop
+        - location
+        - best_day
+        - best_date
+        - best_market
+        - expected_profit
+        - predicted_price
+        - markets
+        - predictions
+        - summary
+
+    CropList:
+      type: object
+      properties:
+        crops:
+          type: array
+          items:
+            type: string
+      required:
+        - crops
+
+    Market:
+      type: object
+      properties:
+        name:
+          type: string
+        distance_km:
+          type: number
+        price_multiplier:
+          type: number
+        state:
+          type: string
+      required:
+        - name
+        - distance_km
+        - price_multiplier
+        - state
+
+    MarketList:
+      type: object
+      properties:
+        markets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Market"
+      required:
+        - markets
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

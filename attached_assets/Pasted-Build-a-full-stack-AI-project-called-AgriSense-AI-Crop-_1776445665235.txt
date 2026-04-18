@@ -1,0 +1,166 @@
+Build a full-stack AI project called **AgriSense AI – Crop Price Prediction & Smart Selling System**.
+
+The system must have 3 modules:
+
+---
+
+## 🔵 MODULE 1: AI PREDICTION SERVICE (Python + FastAPI)
+
+Goal:
+Predict crop prices for the next 7–14 days.
+
+Requirements:
+
+* Use FastAPI
+* Create endpoint: `/predict?crop=<name>&location=<city>`
+
+Implementation:
+
+1. Use Pandas for data handling
+2. Use a simple ML model (Linear Regression from scikit-learn)
+3. Generate or load a sample dataset with:
+
+   * date
+   * crop
+   * location
+   * price
+4. Preprocess:
+
+   * Convert date → numerical feature
+   * Filter by crop + location
+5. Train model dynamically
+6. Predict next 7 days prices
+
+Response format:
+{
+"crop": "tomato",
+"location": "hyderabad",
+"predictions": [
+{"day": 1, "price": 1200},
+{"day": 2, "price": 1250}
+]
+}
+
+---
+
+## 🟢 MODULE 2: BACKEND (Node.js + Express)
+
+Goal:
+Convert predictions → smart selling recommendation
+
+Endpoint:
+`/recommend`
+
+Steps:
+
+1. Call FastAPI `/predict` API
+
+2. Simulate or define market data:
+
+   * mandi name
+   * price multiplier
+   * distance (km)
+
+3. Calculate:
+   transport_cost = distance * 2
+   profit = predicted_price * multiplier - transport_cost
+
+4. Find:
+
+   * best day
+   * best market
+   * max profit
+
+Response format:
+{
+"best_day": 3,
+"best_market": "Guntur",
+"expected_profit": 800
+}
+
+---
+
+## 🟣 MODULE 3: FRONTEND (React + Tailwind)
+
+Goal:
+Simple clean UI for farmers
+
+Pages:
+
+* Single dashboard
+
+Components:
+
+1. Input form:
+
+   * crop (text/dropdown)
+   * location (text)
+
+2. Button: "Get Recommendation"
+
+3. Display:
+
+   * Price graph (Chart.js)
+   * Best day
+   * Best market
+   * Profit
+
+Flow:
+
+* Call Node.js `/recommend`
+* Display result
+* Also plot prediction graph
+
+---
+
+## 🔗 INTEGRATION REQUIREMENTS
+
+* Frontend → calls Node.js backend
+* Node.js → calls FastAPI service
+* Use Axios for API calls
+
+---
+
+## 📁 PROJECT STRUCTURE
+
+Create folders:
+
+/agrisense-ai
+/frontend (React app)
+/backend (Node.js)
+/ai-service (FastAPI)
+
+---
+
+## ⚙️ EXTRA REQUIREMENTS
+
+* Add CORS support in backend + FastAPI
+* Use dummy dataset if real data not available
+* Keep code simple and runnable
+* Add README with run instructions
+* Use clean modular code
+
+---
+
+## 🎯 FINAL GOAL
+
+When user enters:
+Crop: Tomato
+Location: Hyderabad
+
+System should:
+
+1. Predict prices
+2. Calculate profit across markets
+3. Show:
+
+"Best to sell in Guntur after 2 days with ₹800 profit"
+
+---
+
+IMPORTANT:
+
+* Generate COMPLETE working code for ALL modules
+* Include installation steps
+* Include sample dataset
+* Ensure everything runs locally without errors

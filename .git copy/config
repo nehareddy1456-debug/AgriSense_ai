@@ -1,0 +1,10 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+[lfs "http://gitsafe:5419"]
+	locksverify = false
+[remote "origin"]
+	url = https://github.com/nehareddy1456-debug/AgriSense_ai.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
